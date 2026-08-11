@@ -30,10 +30,10 @@
  * detection, which is why the RAM-boot script can stage the initramfs at
  * 0xC000_0000. 2GB confirmed on hardware.
  *
- *   0x8000_0000 +0x6000_0000  root cell Linux (1.5GB, holes for dsp/vdev/cma
+ *   0x8000_0000 +0x5000_0000  root cell Linux (1.25GB, holes for dsp/vdev/cma
  *                             left inside — root is trusted, not sub-divided)
  *   ---- everything below is ONE contiguous no-map reservation in the DT ----
- *   0xE000_0000 +0x1000_0000  inmate Linux RAM (256MB)
+ *   0xD000_0000 +0x2000_0000  inmate Linux RAM (512MB)
  *   0xFD80_0000 +0x0010_0000  vPCI mmconfig window (1 bus)
  *   0xFD90_0000 +0x0001_0000  ivshmem "demo" regions (5 sections, SMRS raft)
  *   0xFDA0_0000 +0x0010_0000  ivshmem-net regions (4 sections, veth)
@@ -41,14 +41,20 @@
  *   0xFDC0_0000 +0x0040_0000  hypervisor
  *   0xFE00_0000 ..            spare
  *
- * The DT must reserve 0xE000_0000 + 0x2000_0000 as a SINGLE no-map block, not
+ * 512MB for the inmate, not the 256MB a "lean initramfs" suggests: the inmate
+ * rootfs is an initramfs, so every file is unpacked into tmpfs and counts
+ * against that budget. The measured image is ~128MB on disk / ~172MB as a cpio,
+ * which leaves no headroom at 256MB. The root cell has 1.25GB either way, so the
+ * extra 256MB costs nothing.
+ *
+ * The DT must reserve 0xD000_0000 + 0x3000_0000 as a SINGLE no-map block, not
  * piecewise. On RPi4 (2026-07-21) a piecewise reservation left the ~1.94MB
  * between the cell's root RAM end and the hypervisor unreserved; Linux used it
  * as ordinary RAM, eventually allocated from it, and the first write was
  * trapped by stage-2 -> CPU parked -> board lost. One block rules that out.
  */
-#define WN_INMATE_RAM_BASE	0xe0000000
-#define WN_INMATE_RAM_SIZE	0x10000000
+#define WN_INMATE_RAM_BASE	0xd0000000
+#define WN_INMATE_RAM_SIZE	0x20000000
 #define WN_PCI_MMCFG_BASE	0xfd800000
 #define WN_IVSHMEM_BASE		0xfd900000
 #define WN_IVSHMEM_NET_BASE	0xfda00000

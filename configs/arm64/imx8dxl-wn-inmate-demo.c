@@ -27,7 +27,7 @@
 #include <jailhouse/cell-config.h>
 
 /* Keep in sync with imx8dxl-wn.c */
-#define WN_INMATE_RAM_BASE	0xe0000000
+#define WN_INMATE_RAM_BASE	0xd0000000
 #define WN_IVSHMEM_BASE		0xfd900000
 
 struct {

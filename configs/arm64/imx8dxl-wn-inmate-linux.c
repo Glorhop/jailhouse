@@ -3,7 +3,9 @@
  *
  * Linux inmate cell for the WN board (i.MX8DXL B0) — SMRS node on A35 core1.
  *
- * A35 core1, 256MB RAM, no direct hardware except the shared debug UART.
+ * A35 core1, 512MB RAM, no direct hardware except the shared debug UART.
+ * (512 and not 256: the rootfs is an initramfs, so it is unpacked into tmpfs and
+ * the ~172MB cpio would leave no headroom. See imx8dxl-wn.c for the full map.)
  * Runs a lean Linux (imx-image-wn-inmate initramfs) plus raft_node, and talks
  * to the root cell's SMRS node over ivshmem-v2. Cross-board UDP is reached via
  * the ivshmem-net veth, which the root cell bridges onto the real NIC.
@@ -27,8 +29,8 @@
 #include <jailhouse/cell-config.h>
 
 /* Keep in sync with imx8dxl-wn.c */
-#define WN_INMATE_RAM_BASE	0xe0000000
-#define WN_INMATE_RAM_SIZE	0x10000000
+#define WN_INMATE_RAM_BASE	0xd0000000
+#define WN_INMATE_RAM_SIZE	0x20000000
 #define WN_IVSHMEM_BASE		0xfd900000
 #define WN_IVSHMEM_NET_BASE	0xfda00000
 
