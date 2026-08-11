@@ -98,7 +98,14 @@ struct {
 			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE |
 				JAILHOUSE_MEM_ROOTSHARED,
 		},
-		/* LPUART0, shared with root for debug output (lines interleave) */
+		/*
+		 * LPUART0 (= ttyLP0, the AP debug console), shared with root so
+		 * gic-demo's output lands on the console you are already watching.
+		 * Interleaving is irrelevant here — the demo prints a handful of
+		 * lines and the whole point is just "core1 is alive".
+		 * (A second CPU UART exists, LPUART1 at 0x5a070000; see
+		 * imx8dxl-wn-inmate-linux.c for why it is not used by default.)
+		 */
 		{
 			.phys_start = 0x5a060000,
 			.virt_start = 0x5a060000,

@@ -125,7 +125,33 @@ struct {
 		},
 		/* ivshmem-net regions (4 regions, 1MB); this cell is dev_id 1 */
 		JAILHOUSE_SHMEM_NET_REGIONS(WN_IVSHMEM_NET_BASE, 1),
-		/* LPUART0, shared with root for debug (lines interleave) */
+		/*
+		 * LPUART0 (= ttyLP0, the AP debug console), shared with the root
+		 * cell. Both Linux instances write to the same physical UART, so
+		 * their kernel logs interleave.
+		 *
+		 * The board does have a second CPU UART — LPUART1 at 0x5a070000,
+		 * IRQ SPI 229, status="okay" in the board dtb with a 13-entry
+		 * pinmux group including RTS/CTS, brought out on schematic sheets
+		 * 10/32 (balls W33/W29). Giving it to the inmate exclusively would
+		 * get rid of the interleaving. It is NOT done by default because
+		 * the schematic routes UART1 to its connector through 0R option
+		 * resistors, several of them marked _NP (not populated), and that
+		 * cannot be attributed reliably from the schematic — so whether
+		 * UART1 is actually wired on this build is a hardware question.
+		 * Sharing LPUART0 is guaranteed to work; a dead inmate console
+		 * would make the 2-node bring-up undebuggable.
+		 *
+		 * To switch after confirming the connector is populated, change
+		 * three things together:
+		 *   1. .console.address above      0x5a060000 -> 0x5a070000
+		 *   2. this region's phys/virt      0x5a060000 -> 0x5a070000
+		 *      and drop JAILHOUSE_MEM_ROOTSHARED (exclusive ownership)
+		 *   3. imx8dxl-wn-inmate.dts: serial@5a060000 -> serial@5a070000
+		 *      with interrupts = <GIC_SPI 229 IRQ_TYPE_LEVEL_HIGH>
+		 * and additionally disable lpuart1 in imx8dxl-wn-jailhouse.dts so
+		 * the root Linux does not probe ttyLP1 and fight the inmate for it.
+		 */
 		{
 			.phys_start = 0x5a060000,
 			.virt_start = 0x5a060000,
