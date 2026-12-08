@@ -197,9 +197,9 @@ struct {
 	},
 
 	.pci_devices = {
-		{ /* IVSHMEM 0000:00:00.0 (SMRS raft channel) */
+		{ /* IVSHMEM 0001:00:00.0 (SMRS raft channel) */
 			.type = JAILHOUSE_PCI_TYPE_IVSHMEM,
-			.domain = 0,
+			.domain = 1,
 			.bdf = 0 << 3,
 			.bar_mask = JAILHOUSE_IVSHMEM_BAR_MASK_INTX,
 			.shmem_regions_start = 0,
@@ -213,9 +213,9 @@ struct {
 			.shmem_peers = 3,
 			.shmem_protocol = JAILHOUSE_SHMEM_PROTO_UNDEFINED,
 		},
-		{ /* IVSHMEM 0000:00:01.0 (networking) */
+		{ /* IVSHMEM 0001:00:01.0 (networking) */
 			.type = JAILHOUSE_PCI_TYPE_IVSHMEM,
-			.domain = 0,
+			.domain = 1,
 			.bdf = 1 << 3,
 			.bar_mask = JAILHOUSE_IVSHMEM_BAR_MASK_INTX,
 			.shmem_regions_start = 5,

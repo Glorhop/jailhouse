@@ -6,7 +6,7 @@
  *
  * Derived from configs/arm64/imx8dxl.c (NXP, Alice Guo). The SoC-level fields
  * (GIC bases, LPUART console, CPU set, irqchips, vPCI layout) are taken over
- * unchanged; only the memory map and two flags differ. See the comments at
+ * unchanged; the memory map, MMIO exclusions and flags differ. See the comments at
  * each changed field for the reason.
  *
  * Topology:
@@ -32,9 +32,9 @@
  *
  *   0x8000_0000 +0x5000_0000  root cell Linux (1.25GB, holes for dsp/vdev/cma
  *                             left inside — root is trusted, not sub-divided)
+ *   vPCI MMCONFIG/BAR registers use 0x6F00_0000..0x6F1F_FFFF outside DDR.
  *   ---- everything below is ONE contiguous no-map reservation in the DT ----
  *   0xD000_0000 +0x2000_0000  inmate Linux RAM (512MB)
- *   0xFD80_0000 +0x0010_0000  vPCI mmconfig window (1 bus)
  *   0xFD90_0000 +0x0001_0000  ivshmem "demo" regions (5 sections, SMRS raft)
  *   0xFDA0_0000 +0x0010_0000  ivshmem-net regions (4 sections, veth)
  *   0xFDB0_0000 +0x0010_0000  inmate loader
@@ -55,7 +55,7 @@
  */
 #define WN_INMATE_RAM_BASE	0xd0000000
 #define WN_INMATE_RAM_SIZE	0x20000000
-#define WN_PCI_MMCFG_BASE	0xfd800000
+#define WN_PCI_MMCFG_BASE	0x6f000000
 #define WN_IVSHMEM_BASE		0xfd900000
 #define WN_IVSHMEM_NET_BASE	0xfda00000
 #define WN_LOADER_BASE		0xfdb00000
@@ -67,7 +67,7 @@
 struct {
 	struct jailhouse_system header;
 	__u64 cpus[1];
-	struct jailhouse_memory mem_regions[13];
+	struct jailhouse_memory mem_regions[16];
 	struct jailhouse_irqchip irqchips[3];
 	struct jailhouse_pci_device pci_devices[2];
 } __attribute__((packed)) config = {
@@ -108,13 +108,13 @@ struct {
 			.type = JAILHOUSE_CON_TYPE_IMX_LPUART,
 		},
 		.platform_info = {
-			/* NXP: 0xbf700000 (EVK map). That address falls inside
-			 * WN's root RAM, so the vPCI config window is moved
-			 * into the reserved block. */
+			/* Virtual registers outside RAM and the native PCIe window.
+			 * The driver places BAR registers 1MB after MMCONFIG;
+			 * neither may overlap reserved DDR or shared memory. */
 			.pci_mmconfig_base = WN_PCI_MMCFG_BASE,
 			.pci_mmconfig_end_bus = 0x0,
 			.pci_is_virtual = 1,
-			.pci_domain = 0,
+			.pci_domain = 1, /* native i.MX PCIe owns domain 0 */
 			.arm = {
 				/* Unchanged: cross-checked against the WN dtb
 				 * (compatible = "arm,gic-v3"). */
@@ -187,11 +187,38 @@ struct {
 		 * The macro expands to exactly 4 regions spanning 1MB.
 		 */
 		JAILHOUSE_SHMEM_NET_REGIONS(WN_IVSHMEM_NET_BASE, 0),
-		/* MMIO (permissive): everything below DDR. Unchanged from NXP. */
+		/*
+		 * MMIO below DDR, excluding the GIC windows from imx8dxl.dtsi:
+		 * GICD: 0x51a00000 + 0x10000, GICR: 0x51b00000 + 0xc0000.
+		 * These accesses must trap to Jailhouse's interrupt emulation.
+		 * A direct mapping bypasses the registered MMIO handlers.
+		 */
 		{
 			.phys_start = 0x00000000,
 			.virt_start = 0x00000000,
-			.size =	      0x80000000,
+			.size =	      0x51a00000,
+			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE |
+				JAILHOUSE_MEM_IO,
+		},
+		{
+			.phys_start = 0x51a10000,
+			.virt_start = 0x51a10000,
+			.size =	      0x000f0000,
+			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE |
+				JAILHOUSE_MEM_IO,
+		},
+		{
+			.phys_start = 0x51bc0000,
+			.virt_start = 0x51bc0000,
+			.size =	      0x1d440000, /* stop before virtual PCI */
+			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE |
+				JAILHOUSE_MEM_IO,
+		},
+		/* Leave both ECAM and BAR registers unmapped for MMIO traps. */
+		{
+			.phys_start = 0x6f200000,
+			.virt_start = 0x6f200000,
+			.size =	      0x10e00000,
 			.flags = JAILHOUSE_MEM_READ | JAILHOUSE_MEM_WRITE |
 				JAILHOUSE_MEM_IO,
 		},
@@ -253,9 +280,9 @@ struct {
 	},
 
 	.pci_devices = {
-		{ /* IVSHMEM 0000:00:00.0 (SMRS raft channel) */
+		{ /* IVSHMEM 0001:00:00.0 (SMRS raft channel) */
 			.type = JAILHOUSE_PCI_TYPE_IVSHMEM,
-			.domain = 0,
+			.domain = 1,
 			.bdf = 0 << 3,
 			.bar_mask = JAILHOUSE_IVSHMEM_BAR_MASK_INTX,
 			.shmem_regions_start = 0,
@@ -263,9 +290,9 @@ struct {
 			.shmem_peers = 3,
 			.shmem_protocol = JAILHOUSE_SHMEM_PROTO_UNDEFINED,
 		},
-		{ /* IVSHMEM 0000:00:01.0 (networking) */
+		{ /* IVSHMEM 0001:00:01.0 (networking) */
 			.type = JAILHOUSE_PCI_TYPE_IVSHMEM,
-			.domain = 0,
+			.domain = 1,
 			.bdf = 1 << 3,
 			.bar_mask = JAILHOUSE_IVSHMEM_BAR_MASK_INTX,
 			.shmem_regions_start = 5,

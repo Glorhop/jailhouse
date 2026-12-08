@@ -16,7 +16,7 @@
  *   - memory moved into the WN reserved block (see imx8dxl-wn.c for the map)
  *   - shmem_peers 1 -> 3, to agree with the root cell (a dev_id of 2 with only
  *     1 peer is self-contradictory)
- *   - PCI domain 1 -> 0, to agree with the root cell's pci_domain = 0
+ *   - PCI domain 1, matching root vPCI and separate from native PCIe domain 0
  *   - the AARCH32 variant is dropped; SMRS is aarch64 only
  *
  * This work is licensed under the terms of the GNU GPL, version 2.  See
@@ -142,9 +142,9 @@ struct {
 	},
 
 	.pci_devices = {
-		{ /* IVSHMEM 0000:00:00.0 */
+		{ /* IVSHMEM 0001:00:00.0 */
 			.type = JAILHOUSE_PCI_TYPE_IVSHMEM,
-			.domain = 0,
+			.domain = 1,
 			.bdf = 0 << 3,
 			.bar_mask = JAILHOUSE_IVSHMEM_BAR_MASK_INTX,
 			.shmem_regions_start = 0,
