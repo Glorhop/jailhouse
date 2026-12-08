@@ -23,7 +23,8 @@
 #include <linux/firmware.h>
 #include <linux/mm.h>
 #include <linux/kallsyms.h>
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,7,0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,7,0) && \
+    !defined(JAILHOUSE_USE_EXPORTED_SYMBOLS)
 #include <linux/kprobes.h>
 #endif
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4,11,0)
@@ -89,7 +90,8 @@ MODULE_FIRMWARE(JAILHOUSE_FW_NAME);
 #endif
 MODULE_VERSION(JAILHOUSE_VERSION);
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5,7,0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5,7,0) || \
+    defined(JAILHOUSE_USE_EXPORTED_SYMBOLS)
 extern char __hyp_stub_vectors[];
 #endif
 
@@ -966,7 +968,8 @@ static struct notifier_block jailhouse_shutdown_nb = {
 	.notifier_call = jailhouse_shutdown_notify,
 };
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,7,0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,7,0) && \
+    !defined(JAILHOUSE_USE_EXPORTED_SYMBOLS)
 /* kernel >= 5.7: kallsyms_lookup_name is no longer exported.
  * Use kprobe trick to find it, then resolve unexported symbols. */
 static unsigned long jh_kallsyms_lookup_name(const char *name)
@@ -986,7 +989,11 @@ static unsigned long jh_kallsyms_lookup_name(const char *name)
 }
 #endif
 
-#if defined(CONFIG_KALLSYMS_ALL) && LINUX_VERSION_CODE < KERNEL_VERSION(5,7,0)
+#if defined(JAILHOUSE_USE_EXPORTED_SYMBOLS)
+/* NXP WN kernels export the required symbols even with CONFIG_KPROBES=n.
+ * Opt in at build time; modpost verifies the exports and their ABI CRCs. */
+#define __RESOLVE_EXTERNAL_SYMBOL(symbol) symbol##_sym = (void *)&symbol
+#elif defined(CONFIG_KALLSYMS_ALL) && LINUX_VERSION_CODE < KERNEL_VERSION(5,7,0)
 #define __RESOLVE_EXTERNAL_SYMBOL(symbol)			\
 	symbol##_sym = (void *)kallsyms_lookup_name(#symbol);	\
 	if (!symbol##_sym)					\
